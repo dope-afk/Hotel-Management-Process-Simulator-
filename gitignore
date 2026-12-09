@@ -1,0 +1,24 @@
+# Build output
+build/
+dist/
+*.class
+*.jar
+
+# NetBeans private/user-specific files
+nbproject/private/
+nbproject/genfiles.properties
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
