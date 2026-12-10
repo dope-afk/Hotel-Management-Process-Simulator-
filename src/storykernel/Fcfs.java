@@ -3,7 +3,7 @@ package storykernel;
 import storykernel.Kernel.Pcb;
 import storykernel.Kernel.World;
 
-/** First Come First Served: the head of the ready queue runs until it blocks or finishes (non-preemptive). */
+
 public class Fcfs extends Scheduler {
 
     @Override public String name() { return "FCFS"; }

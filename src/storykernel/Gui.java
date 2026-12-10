@@ -46,12 +46,11 @@ public class Gui {
 
     List<Pcb> workload;
     World cur;
-    final List<World> hist = new ArrayList<>();      // Time Machine: one snapshot per time unit
+    final List<World> hist = new ArrayList<>();      
     int cursor = 0, selectedPid = 1, presetIdx = 0;
     boolean storyView = false, updating = false;
     Decision selDec = null;
-    final List<Runnable> skinHooks = new ArrayList<>();   // re-label everything when the view is switched
-
+    final List<Runnable> skinHooks = new ArrayList<>(); 
     JFrame frame;
     final JPanel root;
     javax.swing.Timer timer;

@@ -9,7 +9,6 @@ public final class Kernel {
 
     public enum ProcessState { NEW, READY, RUNNING, WAITING, TERMINATED }
 
-    /** Thread Control Block: one per worker thread of a process. */
     public static class Tcb {
         int tid, work, pc;
         String name;
@@ -22,14 +21,14 @@ public final class Kernel {
         }
     }
 
-    /** Process Control Block: everything the kernel knows about one process. */
+ 
     public static class Pcb {
         int pid, parent = -1, priority, arrival, burst, remaining;
         String guest, room, roomType;
         ProcessState state = ProcessState.NEW;
-        int[] regs = new int[4];          // PC, ACC, SP, FLAGS
-        int[] segs;                        // alternating CPU, I/O, CPU, ... (always odd length)
-        int seg, segLeft;                  // current segment and time left in it
+        int[] regs = new int[4];         
+        int[] segs;                        
+        int seg, segLeft;                  
         boolean waitChildren;
         int firstRun = -1, finish = -1, waited = 0, ioTotal = 0;
         List<Tcb> threads = new ArrayList<>();
@@ -45,7 +44,6 @@ public final class Kernel {
         }
     }
 
-    /** One kernel-log line, stored in OS wording and Story wording (for Dual View). */
     public static class LogEntry {
         final int t;
         final boolean kernel;
@@ -56,7 +54,7 @@ public final class Kernel {
         }
     }
 
-    /** One scheduling decision with its plain-language reasons (the "Why?" explainer). */
+  
     public static class Decision {
         final int t, pid;
         final String algo, os, story;
@@ -66,16 +64,16 @@ public final class Kernel {
         }
     }
 
-    /** The whole simulation state at one instant. Deep-copied every time unit = the Time Machine. */
+   
     public static class World {
         Scenario sc;
         int time, running = -1, lastRun = -1, quantumLeft, ctx;
         boolean kernelMode;
         String lastCall = "";
         List<Pcb> procs = new ArrayList<>();
-        List<Integer> ready = new ArrayList<>();       // the ready queue (pids, in order)
-        List<Integer> gantt = new ArrayList<>();       // pid per time unit, -1 = idle
-        List<Integer> switches = new ArrayList<>();    // times where a context switch happened
+        List<Integer> ready = new ArrayList<>();       
+        List<Integer> gantt = new ArrayList<>();     
+        List<Integer> switches = new ArrayList<>();    
         List<LogEntry> log = new ArrayList<>();
         List<Decision> decisions = new ArrayList<>();
 
@@ -121,12 +119,12 @@ public final class Kernel {
                                w.sc.label("tag.kernel") + " " + w.sc.story(event, p, q, x)));
     }
 
-    /** A user-mode event (no mode switch). */
+   
     static void user(World w, String os, String event, Pcb p, String... x) {
         w.log.add(new LogEntry(w.time, false, "[USER] " + os, w.sc.label("tag.user") + " " + w.sc.story(event, p, null, x)));
     }
 
-    /** create_process + create_thread: admit a NEW process into the ready queue. */
+   
     static void createProcess(World w, Pcb p) {
         p.state = ProcessState.READY; w.ready.add(p.pid);
         String par = p.parent > 0 ? " as child of P" + p.parent : "";
@@ -136,7 +134,7 @@ public final class Kernel {
         sys(w, "create_thread", p.threads.size() + " thread(s) in P" + p.pid + ": " + tn, "create_thread", p, null, tn.toString());
     }
 
-    /** terminate_process (killed = true when the user ends it early). */
+   
     static void terminate(World w, Pcb p, int at, boolean killed) {
         p.state = ProcessState.TERMINATED; p.finish = at; p.remaining = 0; p.waitChildren = false;
         for (Tcb t : p.threads) t.done = true;
@@ -148,7 +146,7 @@ public final class Kernel {
         w.time = save;
     }
 
-    /** yield: the running process voluntarily goes to the back of the ready queue. */
+  
     static void yield(World w) {
         if (w.running == -1) return;
         Pcb p = w.get(w.running);
@@ -156,14 +154,13 @@ public final class Kernel {
         sys(w, "yield", "P" + p.pid + " gives up the CPU voluntarily -> back of ready queue", "yield", p, null);
     }
 
-    /** io_request: the running process blocks for its I/O burst. */
+    
     static void ioRequest(World w, Pcb p) {
         p.seg++; p.segLeft = p.segs[p.seg]; p.ioTotal += p.segLeft; p.state = ProcessState.WAITING;
         sys(w, "io_request", "P" + p.pid + " blocks for " + p.segLeft + " unit(s): RUNNING -> WAITING", "io_request", p, null, "" + p.segLeft);
     }
 
-    /** I/O completion interrupt. */
-    static void ioInterrupt(World w, Pcb p) {
+  static void ioInterrupt(World w, Pcb p) {
         p.seg++; p.segLeft = p.segs[p.seg]; p.state = ProcessState.READY; w.ready.add(p.pid);
         sys(w, "io_interrupt", "I/O finished for P" + p.pid + ": WAITING -> READY", "io_interrupt", p, null);
     }
@@ -183,26 +180,26 @@ public final class Kernel {
         int t = w.time;
         w.kernelMode = false; w.lastCall = "";
 
-        // 1) arrivals -> create_process / create_thread
+        
         for (Pcb p : w.procs)
             if (p.state == ProcessState.NEW && p.arrival <= t) createProcess(w, p);
 
-        // processes that are in I/O at the start of this unit
+       
         List<Pcb> ioNow = new ArrayList<>();
         for (Pcb p : w.procs) if (p.state == ProcessState.WAITING && !p.waitChildren) ioNow.add(p);
 
-        // 2) preemption (Round Robin: quantum expired)
+        
         if (w.running != -1) {
             Pcb r = w.get(w.running);
             if (s.shouldPreempt(w, r)) {
                 r.state = ProcessState.READY; w.ready.add(r.pid); w.running = -1;
                 sys(w, "timer_interrupt", "quantum expired for P" + r.pid + " -> RUNNING -> READY (tail of queue)", "timer_interrupt", r, null);
             } else if (w.quantumLeft <= 0) {
-                w.quantumLeft = s.quantum();   // nobody else is waiting: renew the slice
+                w.quantumLeft = s.quantum();   
             }
         }
 
-        // 3) dispatch
+       
         if (w.running == -1 && !w.ready.isEmpty()) {
             int pid = s.pick(w);
             Pcb p = w.get(pid);
@@ -215,15 +212,15 @@ public final class Kernel {
             w.decisions.add(new Decision(t, pid, s.name(), why[0], why[1]));
         }
 
-        // 4) execute one unit of CPU
+       
         Pcb run = null;
         if (w.running != -1) {
             run = w.get(w.running);
             run.remaining--; run.segLeft--;
-            run.regs[0]++;                                              // PC
-            run.regs[1] = (run.regs[1] * 5 + run.pid * 3 + 7) % 251;    // ACC
-            run.regs[2] = 4096 - run.regs[0] * 8;                       // SP
-            run.regs[3] = run.segLeft == 0 ? 1 : 0;                     // FLAGS
+            run.regs[0]++;                                              
+            run.regs[1] = (run.regs[1] * 5 + run.pid * 3 + 7) % 251;    
+            run.regs[2] = 4096 - run.regs[0] * 8;                       
+            run.regs[3] = run.segLeft == 0 ? 1 : 0;                     
             w.quantumLeft--; w.lastRun = run.pid;
             Tcb act = activeThread(run);
             if (act != null) {
@@ -242,7 +239,7 @@ public final class Kernel {
         for (int id : w.ready) w.get(id).waited++;
         w.time = t + 1;
 
-        // 5) end of a CPU burst: I/O request, wait for children, or terminate
+        
         if (run != null && run.segLeft == 0) {
             w.running = -1;
             if (run.seg + 1 < run.segs.length) ioRequest(w, run);
@@ -250,13 +247,13 @@ public final class Kernel {
             else terminate(w, run, w.time, false);
         }
 
-        // 6) I/O completion interrupts
+        
         for (Pcb p : ioNow) {
             p.segLeft--;
             if (p.segLeft == 0) ioInterrupt(w, p);
         }
 
-        // 7) parents waiting on children
+       
         for (Pcb p : w.procs)
             if (p.waitChildren && !hasLiveChildren(w, p)) terminate(w, p, w.time, false);
     }
@@ -275,7 +272,7 @@ public final class Kernel {
                             w.time == 0 ? 0 : 100.0 * busy / w.time, n};
     }
 
-    /** Runs the same workload under FCFS and Round Robin; one table row per scheduler. */
+    
     static List<String[]> compare(Scenario sc, List<Pcb> workload, int quantum) {
         List<String[]> rows = new ArrayList<>();
         for (Scheduler s : new Scheduler[]{new Fcfs(), new RoundRobin(quantum)}) {
